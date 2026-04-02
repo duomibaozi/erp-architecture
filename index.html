@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ERP酒景打包 - 系统架构全景图</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #0a0e27; color: #e0e6ed; font-family: -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif; padding: 40px; min-width: 1400px; }
+
+  .title-bar { text-align: center; margin-bottom: 36px; }
+  .title-bar h1 { font-size: 32px; font-weight: 700; background: linear-gradient(135deg, #60a5fa, #a78bfa, #f472b6); -webkit-background-clip: text; -webkit-text-fill-color: transparent; letter-spacing: 2px; }
+  .title-bar .sub { color: #64748b; font-size: 13px; margin-top: 8px; }
+
+  /* ---- layout ---- */
+  .arch-container { display: flex; flex-direction: column; gap: 28px; }
+
+  /* row */
+  .row { display: flex; gap: 20px; justify-content: center; align-items: stretch; }
+  .row.center { justify-content: center; }
+
+  /* arrow between rows */
+  .arrow-row { display: flex; justify-content: center; align-items: center; gap: 12px; color: #475569; font-size: 13px; }
+  .arrow-row .line { width: 2px; height: 28px; background: linear-gradient(180deg, #334155, #60a5fa); border-radius: 2px; }
+  .arrow-row .lines { display: flex; gap: 80px; }
+
+  /* card base */
+  .card { border-radius: 14px; padding: 18px 20px; position: relative; overflow: hidden; }
+  .card::before { content: ''; position: absolute; inset: 0; border-radius: 14px; padding: 1px; background: linear-gradient(135deg, rgba(96,165,250,.3), rgba(167,139,250,.2)); -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0); -webkit-mask-composite: xor; mask-composite: exclude; pointer-events: none; }
+  .card-title { font-size: 14px; font-weight: 700; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+  .card-title .icon { width: 22px; height: 22px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 12px; flex-shrink: 0; }
+
+  /* color themes */
+  .theme-blue { background: rgba(37,99,235,.08); }
+  .theme-blue .card-title { color: #60a5fa; }
+  .theme-blue .icon { background: rgba(96,165,250,.2); color: #60a5fa; }
+
+  .theme-purple { background: rgba(139,92,246,.08); }
+  .theme-purple .card-title { color: #a78bfa; }
+  .theme-purple .icon { background: rgba(167,139,250,.2); color: #a78bfa; }
+
+  .theme-green { background: rgba(34,197,94,.08); }
+  .theme-green .card-title { color: #4ade80; }
+  .theme-green .icon { background: rgba(74,222,128,.2); color: #4ade80; }
+
+  .theme-orange { background: rgba(251,146,60,.08); }
+  .theme-orange .card-title { color: #fb923c; }
+  .theme-orange .icon { background: rgba(251,146,60,.2); color: #fb923c; }
+
+  .theme-pink { background: rgba(244,114,182,.08); }
+  .theme-pink .card-title { color: #f472b6; }
+  .theme-pink .icon { background: rgba(244,114,182,.2); color: #f472b6; }
+
+  .theme-cyan { background: rgba(34,211,238,.08); }
+  .theme-cyan .card-title { color: #22d3ee; }
+  .theme-cyan .icon { background: rgba(34,211,238,.2); color: #22d3ee; }
+
+  .theme-yellow { background: rgba(250,204,21,.08); }
+  .theme-yellow .card-title { color: #facc15; }
+  .theme-yellow .icon { background: rgba(250,204,21,.2); color: #facc15; }
+
+  .theme-red { background: rgba(248,113,113,.08); }
+  .theme-red .card-title { color: #f87171; }
+  .theme-red .icon { background: rgba(248,113,113,.2); color: #f87171; }
+
+  /* tag list inside cards */
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tag { font-size: 11px; padding: 3px 10px; border-radius: 20px; background: rgba(255,255,255,.06); color: #94a3b8; white-space: nowrap; }
+
+  /* section label */
+  .section-label { background: rgba(255,255,255,.04); border: 1px dashed rgba(255,255,255,.1); border-radius: 12px; padding: 16px 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 120px; }
+  .section-label .num { font-size: 28px; font-weight: 800; background: linear-gradient(135deg, #60a5fa, #a78bfa); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .section-label .lbl { font-size: 11px; color: #64748b; margin-top: 2px; }
+
+  /* wide card */
+  .wide { flex: 1; min-width: 0; }
+  .mid { width: 320px; flex-shrink: 0; }
+  .narrow { width: 240px; flex-shrink: 0; }
+  .fixed { width: 200px; flex-shrink: 0; }
+
+  /* core box */
+  .core-box { border: 2px solid rgba(96,165,250,.25); border-radius: 18px; padding: 24px; background: rgba(15,23,42,.6); position: relative; }
+  .core-box > .label { position: absolute; top: -13px; left: 24px; background: #0a0e27; padding: 0 12px; font-size: 13px; font-weight: 700; color: #60a5fa; letter-spacing: 1px; }
+
+  /* 3-layer */
+  .layer-row { display: flex; gap: 12px; align-items: center; margin-top: 10px; }
+  .layer-badge { width: 48px; height: 48px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 800; flex-shrink: 0; }
+  .layer-badge.bc { background: rgba(96,165,250,.15); color: #60a5fa; border: 2px solid rgba(96,165,250,.3); }
+  .layer-badge.bp { background: rgba(167,139,250,.15); color: #a78bfa; border: 2px solid rgba(167,139,250,.3); }
+  .layer-badge.ps { background: rgba(74,222,128,.15); color: #4ade80; border: 2px solid rgba(74,222,128,.3); }
+  .layer-desc { font-size: 12px; color: #94a3b8; line-height: 1.6; }
+  .layer-desc strong { color: #e2e8f0; }
+
+  /* connector arrows */
+  .connector { display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 2px; }
+  .connector .arr { color: #475569; font-size: 18px; line-height: 1; }
+  .connector .arr-label { font-size: 10px; color: #475569; }
+
+  /* flow strip */
+  .flow-strip { display: flex; align-items: center; gap: 0; flex-wrap: nowrap; }
+  .flow-step { background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); border-radius: 10px; padding: 10px 14px; font-size: 11px; color: #cbd5e1; text-align: center; min-width: 100px; }
+  .flow-arrow { color: #475569; font-size: 16px; padding: 0 4px; flex-shrink: 0; }
+
+  /* stat bar at bottom */
+  .stat-bar { display: flex; gap: 16px; justify-content: center; margin-top: 12px; flex-wrap: wrap; }
+  .stat-item { background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.06); border-radius: 10px; padding: 14px 24px; text-align: center; min-width: 120px; }
+  .stat-item .val { font-size: 24px; font-weight: 800; background: linear-gradient(135deg, #60a5fa, #a78bfa); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .stat-item .desc { font-size: 11px; color: #64748b; margin-top: 4px; }
+
+  /* feature grid */
+  .feat-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; }
+  .feat-card { border-radius: 12px; padding: 16px; position: relative; overflow: hidden; }
+  .feat-card::before { content: ''; position: absolute; inset: 0; border-radius: 12px; padding: 1px; background: linear-gradient(135deg, rgba(96,165,250,.2), rgba(167,139,250,.15)); -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0); -webkit-mask-composite: xor; mask-composite: exclude; pointer-events: none; }
+  .feat-card .fc-title { font-size: 13px; font-weight: 700; margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
+  .feat-card .fc-title .badge { font-size: 10px; padding: 1px 6px; border-radius: 4px; font-weight: 600; }
+  .feat-card .fc-list { list-style: none; }
+  .feat-card .fc-list li { font-size: 11px; color: #94a3b8; padding: 3px 0; padding-left: 12px; position: relative; line-height: 1.5; }
+  .feat-card .fc-list li::before { content: ''; position: absolute; left: 0; top: 10px; width: 4px; height: 4px; border-radius: 50%; }
+
+  .feat-card.fb .fc-title { color: #60a5fa; }
+  .feat-card.fb { background: rgba(37,99,235,.06); }
+  .feat-card.fb .fc-list li::before { background: #60a5fa; }
+  .feat-card.fb .badge { background: rgba(96,165,250,.2); color: #60a5fa; }
+
+  .feat-card.fp .fc-title { color: #a78bfa; }
+  .feat-card.fp { background: rgba(139,92,246,.06); }
+  .feat-card.fp .fc-list li::before { background: #a78bfa; }
+  .feat-card.fp .badge { background: rgba(167,139,250,.2); color: #a78bfa; }
+
+  .feat-card.fg .fc-title { color: #4ade80; }
+  .feat-card.fg { background: rgba(34,197,94,.06); }
+  .feat-card.fg .fc-list li::before { background: #4ade80; }
+  .feat-card.fg .badge { background: rgba(74,222,128,.2); color: #4ade80; }
+
+  .feat-card.fo .fc-title { color: #fb923c; }
+  .feat-card.fo { background: rgba(251,146,60,.06); }
+  .feat-card.fo .fc-list li::before { background: #fb923c; }
+  .feat-card.fo .badge { background: rgba(251,146,60,.2); color: #fb923c; }
+
+  .feat-card.fk .fc-title { color: #f472b6; }
+  .feat-card.fk { background: rgba(244,114,182,.06); }
+  .feat-card.fk .fc-list li::before { background: #f472b6; }
+  .feat-card.fk .badge { background: rgba(244,114,182,.2); color: #f472b6; }
+
+  .feat-card.fc .fc-title { color: #22d3ee; }
+  .feat-card.fc { background: rgba(34,211,238,.06); }
+  .feat-card.fc .fc-list li::before { background: #22d3ee; }
+  .feat-card.fc .badge { background: rgba(34,211,238,.2); color: #22d3ee; }
+
+  .feat-card.fy .fc-title { color: #facc15; }
+  .feat-card.fy { background: rgba(250,204,21,.06); }
+  .feat-card.fy .fc-list li::before { background: #facc15; }
+  .feat-card.fy .badge { background: rgba(250,204,21,.2); color: #facc15; }
+
+  .feat-card.fr .fc-title { color: #f87171; }
+  .feat-card.fr { background: rgba(248,113,113,.06); }
+  .feat-card.fr .fc-list li::before { background: #f87171; }
+  .feat-card.fr .badge { background: rgba(248,113,113,.2); color: #f87171; }
+
+  .divider { height: 1px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.08), transparent); margin: 12px 0; }
+  .section-title { font-size: 16px; font-weight: 700; color: #cbd5e1; margin: 8px 0 16px; text-align: center; letter-spacing: 1px; }
+  .section-title span { background: linear-gradient(135deg, #60a5fa, #a78bfa); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+</style>
+</head>
+<body>
+
+<!-- Title -->
+<div class="title-bar">
+  <h1>ERP 酒景打包 — 系统架构全景图</h1>
+  <div class="sub">飞猪自营供应链 | 酒景套餐打包能力 | PRD V0.1</div>
+</div>
+
+<div class="arch-container">
+
+  <!-- ===== Layer 1: C端 & 分销 ===== -->
+  <div class="section-title">&#x1F30D; <span>销售渠道层</span></div>
+  <div class="row center">
+    <div class="card theme-pink mid" style="text-align:center;">
+      <div class="card-title" style="justify-content:center;"><div class="icon">C</div> 飞猪 C 端交易平台（TP 单）</div>
+      <div class="tags" style="justify-content:center;">
+        <span class="tag">用户下单</span><span class="tag">支付</span><span class="tag">退款</span><span class="tag">订单状态展示</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="row center">
+    <div class="card theme-orange fixed" style="text-align:center;">
+      <div class="card-title" style="justify-content:center;"><div class="icon">2C</div> 度假自营店铺</div>
+      <div class="tags" style="justify-content:center;"><span class="tag">直销</span><span class="tag">日历商品</span></div>
+    </div>
+    <div style="width:40px;"></div>
+    <div class="card theme-cyan fixed" style="text-align:center; opacity:.5;">
+      <div class="card-title" style="justify-content:center;"><div class="icon">2B</div> 高德/阿信分销</div>
+      <div class="tags" style="justify-content:center;"><span class="tag">1期不支持</span></div>
+    </div>
+  </div>
+
+  <!-- Arrow -->
+  <div class="arrow-row"><div class="lines"><div class="line"></div><div class="line"></div></div></div>
+
+  <!-- ===== Layer 2: ERP Core ===== -->
+  <div class="core-box">
+    <div class="label">&#x2699;&#xFE0F; 飞猪自营 ERP 系统</div>
+
+    <div style="display:flex; gap:16px; flex-wrap: wrap; margin-top:8px;">
+      <!-- 产品中心 -->
+      <div class="card theme-blue wide">
+        <div class="card-title"><div class="icon">&#x1F3ED;</div> 产品中心 — 新品生产车间</div>
+        <div class="tags">
+          <span class="tag">酒景套餐打包</span><span class="tag">模板选择</span><span class="tag">子产品组装</span>
+          <span class="tag">加价规则</span><span class="tag">退改设置</span><span class="tag">出行人/限购</span>
+          <span class="tag">价库规则引擎</span><span class="tag">产品状态管理</span><span class="tag">联动更新</span>
+        </div>
+      </div>
+      <!-- 订单中心 -->
+      <div class="card theme-purple wide">
+        <div class="card-title"><div class="icon">&#x1F4CB;</div> 订单中心 — 拆单合单</div>
+        <div class="tags">
+          <span class="tag">预下单</span><span class="tag">支付创单</span><span class="tag">拆单(PS)</span>
+          <span class="tag">合单(BP)</span><span class="tag">资源确认</span><span class="tag">发码回调</span>
+          <span class="tag">核销</span><span class="tag">整单退款</span><span class="tag">Hold单逻辑</span>
+        </div>
+      </div>
+    </div>
+
+    <div style="display:flex; gap:16px; margin-top:14px; flex-wrap: wrap;">
+      <div class="card theme-green" style="flex:1;">
+        <div class="card-title"><div class="icon">&#x1F3EA;</div> 店铺适营中心</div>
+        <div class="tags"><span class="tag">一键发布商品</span><span class="tag">SKU价格规则</span><span class="tag">打标渠道</span></div>
+      </div>
+      <div class="card theme-orange" style="flex:1;">
+        <div class="card-title"><div class="icon">&#x1F465;</div> 供应商管理</div>
+        <div class="tags"><span class="tag">代发供应商列表</span><span class="tag">酒店类型新增</span><span class="tag">审核流程</span></div>
+      </div>
+      <div class="card theme-yellow" style="flex:1;">
+        <div class="card-title"><div class="icon">&#x1F4B0;</div> 财务管理</div>
+        <div class="tags"><span class="tag">差价盈利</span><span class="tag">线下结算</span><span class="tag">飞猪开票</span><span class="tag">预存款资金单</span></div>
+      </div>
+    </div>
+
+    <!-- 三层交易架构 -->
+    <div style="margin-top: 18px; background: rgba(255,255,255,.02); border-radius: 12px; padding: 16px 20px;">
+      <div style="font-size:13px; font-weight:700; color:#94a3b8; margin-bottom:10px;">BC-BP-PS 三层交易架构</div>
+      <div class="layer-row">
+        <div class="layer-badge bc">BC</div>
+        <div class="layer-desc"><strong>履约单</strong> — 面向 C 端用户整体视角，1 个 BC 履约单</div>
+      </div>
+      <div class="layer-row">
+        <div class="layer-badge bp">BP</div>
+        <div class="layer-desc"><strong>合单</strong> — ERP 套餐维度：BP 采购单 + BP 资金单(虚拟) + BP 履约单 + BP 退款单</div>
+      </div>
+      <div class="layer-row">
+        <div class="layer-badge ps">PS</div>
+        <div class="layer-desc"><strong>拆单</strong> — 子产品维度：每个元素各自 PS 采购单 + PS 资金单(预存款) + PS 履约单 + PS 退款单</div>
+      </div>
+      <div style="margin-top:10px; font-size:11px; color:#64748b;">状态扭转：PS 收集汇总 → 驱动 BP → 驱动 BC/TP | 退款链路：PS关完 → BP关 → BC关 → TP退钱</div>
+    </div>
+  </div>
+
+  <!-- Arrow -->
+  <div class="arrow-row"><div class="lines"><div class="line"></div><div class="line"></div></div></div>
+
+  <!-- ===== Layer 3: 上游资源 ===== -->
+  <div class="section-title">&#x1F4E6; <span>上游资源供应层</span></div>
+  <div class="row center">
+    <div class="card theme-cyan" style="flex:0 0 380px;">
+      <div class="card-title"><div class="icon">&#x1F3E8;</div> 酒店商品中心（酒店供应链）</div>
+      <div class="tags">
+        <span class="tag">HID 卖家酒店</span><span class="tag">RID 卖家房型</span><span class="tag">RatePlan 价格策略</span>
+        <span class="tag">Rate 价格</span><span class="tag">Inventory 库存</span><span class="tag">日历房预付RP</span>
+      </div>
+    </div>
+    <div style="width:20px;"></div>
+    <div class="card theme-green" style="flex:0 0 380px;">
+      <div class="card-title"><div class="icon">&#x1F3AB;</div> 门票 ERP 供应链</div>
+      <div class="tags">
+        <span class="tag">景区 POI</span><span class="tag">收费项目</span><span class="tag">票种</span>
+        <span class="tag">场次/区域</span><span class="tag">价库存</span><span class="tag">退改规则</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Arrow -->
+  <div class="arrow-row"><div class="lines"><div class="line"></div><div class="line"></div></div></div>
+
+  <!-- ===== Layer 4: 下游履约 ===== -->
+  <div class="section-title">&#x1F517; <span>下游履约通路</span></div>
+  <div class="row center">
+    <div class="card theme-yellow" style="flex:0 0 340px;">
+      <div class="card-title"><div class="icon">&#x1F3E2;</div> 酒店 EBK / 直连</div>
+      <div class="tags">
+        <span class="tag">创建酒店订单</span><span class="tag">房态确认</span><span class="tag">入住核销</span><span class="tag">退款取消</span>
+      </div>
+    </div>
+    <div style="width:20px;"></div>
+    <div class="card theme-red" style="flex:0 0 340px;">
+      <div class="card-title"><div class="icon">&#x1F3AA;</div> 景区系统商（直连 GW）</div>
+      <div class="tags">
+        <span class="tag">预下单/预校验</span><span class="tag">支付创单</span><span class="tag">发码回调</span><span class="tag">核销回调</span><span class="tag">退款接口</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="divider" style="margin:24px 0;"></div>
+
+  <!-- ===== 核心业务流 ===== -->
+  <div class="section-title">&#x1F504; <span>核心业务流（货品流 → 订单流 → 资金流）</span></div>
+  <div class="flow-strip" style="justify-content:center;">
+    <div class="flow-step" style="border-color:rgba(96,165,250,.3); color:#60a5fa;">酒店资源<br>拉取</div>
+    <div class="flow-arrow">&#x27A1;</div>
+    <div class="flow-step" style="border-color:rgba(96,165,250,.3); color:#60a5fa;">门票产品<br>选取</div>
+    <div class="flow-arrow">&#x27A1;</div>
+    <div class="flow-step" style="border-color:rgba(167,139,250,.3); color:#a78bfa;">打包组装<br>新品生产</div>
+    <div class="flow-arrow">&#x27A1;</div>
+    <div class="flow-step" style="border-color:rgba(167,139,250,.3); color:#a78bfa;">加价定价<br>规则计算</div>
+    <div class="flow-arrow">&#x27A1;</div>
+    <div class="flow-step" style="border-color:rgba(74,222,128,.3); color:#4ade80;">一键发布<br>店铺商品</div>
+    <div class="flow-arrow">&#x27A1;</div>
+    <div class="flow-step" style="border-color:rgba(251,146,60,.3); color:#fb923c;">用户下单<br>PS拆单</div>
+    <div class="flow-arrow">&#x27A1;</div>
+    <div class="flow-step" style="border-color:rgba(251,146,60,.3); color:#fb923c;">资源确认<br>发码</div>
+    <div class="flow-arrow">&#x27A1;</div>
+    <div class="flow-step" style="border-color:rgba(244,114,182,.3); color:#f472b6;">核销<br>履约</div>
+    <div class="flow-arrow">&#x27A1;</div>
+    <div class="flow-step" style="border-color:rgba(250,204,21,.3); color:#facc15;">财务<br>结算</div>
+  </div>
+
+  <div class="divider" style="margin:24px 0;"></div>
+
+  <!-- ===== 功能清单 ===== -->
+  <div class="section-title">&#x1F4DD; <span>功能模块清单（10 模块 / 60+ 功能点）</span></div>
+
+  <div class="feat-grid">
+    <!-- A 产品打包发布 -->
+    <div class="feat-card fb">
+      <div class="fc-title"><span class="badge">A</span> 产品打包发布</div>
+      <ul class="fc-list">
+        <li>打包模板选择（酒景套餐）</li>
+        <li>酒店子产品选择（RP/Rate）</li>
+        <li>门票子产品选择（多选）</li>
+        <li>餐饮/其他子产品选择</li>
+        <li>子产品数量设置</li>
+        <li>加价规则（3种定价模式）</li>
+        <li>套餐元素映射（酒/票/餐/其他）</li>
+        <li>预定须知自动填充</li>
+        <li>出行人 / 限购 / 退改规则</li>
+        <li>子产品出票日期配置</li>
+      </ul>
+    </div>
+
+    <!-- B 产品列表管理 -->
+    <div class="feat-card fp">
+      <div class="fc-title"><span class="badge">B</span> 产品列表管理</div>
+      <ul class="fc-list">
+        <li>多条件筛选查询</li>
+        <li>四态流转（草稿→上架→下架）</li>
+        <li>批量上架 / 批量打标</li>
+        <li>编辑 / 复制 / 删除</li>
+        <li>打包标签展示</li>
+        <li>价库日历浏览</li>
+        <li>价库修改 / 刷新定价</li>
+      </ul>
+    </div>
+
+    <!-- C 价库规则引擎 -->
+    <div class="feat-card fc">
+      <div class="fc-title"><span class="badge">C</span> 价库规则引擎</div>
+      <ul class="fc-list">
+        <li>结算价日历相加计算</li>
+        <li>酒店复杂/简单价格处理</li>
+        <li>滑动时间窗口（多间夜）</li>
+        <li>门票区间票价格处理</li>
+        <li>库存 MIN 值计算</li>
+        <li>酒店库存特殊值处理</li>
+        <li>份数除法逻辑</li>
+      </ul>
+    </div>
+
+    <!-- D 产品联动更新 -->
+    <div class="feat-card fo">
+      <div class="fc-title"><span class="badge">D</span> 产品联动更新</div>
+      <ul class="fc-list">
+        <li>酒店资源下架 → 自动下架</li>
+        <li>门票下架 → 自动下架</li>
+        <li>价格异常(=0) → 自动下架</li>
+        <li>产品状态联动规则</li>
+        <li>P0 级消息通知运营</li>
+        <li>非核心字段自动同步</li>
+      </ul>
+    </div>
+
+    <!-- E 正向交易 -->
+    <div class="feat-card fg">
+      <div class="fc-title"><span class="badge">E</span> 正向交易</div>
+      <ul class="fc-list">
+        <li>预下单（3个PS临时单）</li>
+        <li>预下单失败补偿</li>
+        <li>用户取消付款处理</li>
+        <li>下单支付（BP+PS创建）</li>
+        <li>创单成功/失败状态驱动</li>
+        <li>创单失败退款 + 告警</li>
+        <li>Hold 单逻辑优化</li>
+      </ul>
+    </div>
+
+    <!-- F 资源确认与核销 -->
+    <div class="feat-card fk">
+      <div class="fc-title"><span class="badge">F</span> 资源确认 & 核销</div>
+      <ul class="fc-list">
+        <li>酒店确认有房回调</li>
+        <li>门票发码回调</li>
+        <li>部分/全部发码状态</li>
+        <li>资源确认失败(>2h超时)</li>
+        <li>酒景分开核销</li>
+        <li>交易完成状态流转</li>
+      </ul>
+    </div>
+
+    <!-- G 逆向退款 -->
+    <div class="feat-card fr">
+      <div class="fc-title"><span class="badge">G</span> 逆向退款</div>
+      <ul class="fc-list">
+        <li>整单退（不支持部分退）</li>
+        <li>3个PS退款单同步创建</li>
+        <li>退款成功链路聚合</li>
+        <li>退款拒绝处理</li>
+        <li>人工干预告警</li>
+        <li>资损风险防控</li>
+      </ul>
+    </div>
+
+    <!-- H 资金与财务 -->
+    <div class="feat-card fy">
+      <div class="fc-title"><span class="badge">H</span> 资金 & 财务</div>
+      <ul class="fc-list">
+        <li>差价盈利模式</li>
+        <li>线下结算（订单导出）</li>
+        <li>统一飞猪开票</li>
+        <li>PS 预存款资金单</li>
+      </ul>
+    </div>
+
+    <!-- I 上货商品发布 -->
+    <div class="feat-card fb">
+      <div class="fc-title"><span class="badge">I</span> 上货 & 发布</div>
+      <ul class="fc-list">
+        <li>酒店资源通路打通</li>
+        <li>一键发布日历商品</li>
+        <li>商品详情页制作助手</li>
+        <li>售卖渠道打标</li>
+      </ul>
+    </div>
+
+    <!-- J 供应商管理 -->
+    <div class="feat-card fp">
+      <div class="fc-title"><span class="badge">J</span> 供应商管理</div>
+      <ul class="fc-list">
+        <li>代发供应商列表</li>
+        <li>新增酒店类型供应商</li>
+        <li>供应商审核流程</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ===== 统计 ===== -->
+  <div style="margin-top: 28px;">
+    <div class="stat-bar">
+      <div class="stat-item"><div class="val">10</div><div class="desc">功能模块</div></div>
+      <div class="stat-item"><div class="val">60+</div><div class="desc">功能点</div></div>
+      <div class="stat-item"><div class="val">6</div><div class="desc">外部系统对接</div></div>
+      <div class="stat-item"><div class="val">3</div><div class="desc">交易层级</div></div>
+      <div class="stat-item"><div class="val">4</div><div class="desc">产品状态</div></div>
+      <div class="stat-item"><div class="val">9</div><div class="desc">订单流关键步骤</div></div>
+    </div>
+  </div>
+
+</div>
+
+</body>
+</html>
